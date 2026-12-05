@@ -114,6 +114,7 @@ final class RecorderController: ObservableObject {
         // ADR-006 решение 10: записи до первого запуска E5.1 автоудалению не подлежат
         settings.ensureRetentionPolicyStarted()
         notifier.requestAuthorization()   // FR-16: система спросит один раз, при первом запуске
+        Permissions.requestScreenCaptureAtLaunch()   // чтобы приложение сразу было в списке настроек
         lastDirectory = try? store.sessionDirectories().last
         refreshTranscriptionState()
         refreshUnfinished()
@@ -428,6 +429,31 @@ final class RecorderController: ObservableObject {
         let md = dir.appendingPathComponent(TranscriptMarkdown.fileName)
         let file = FileManager.default.fileExists(atPath: md.path) ? md : dir.appendingPathComponent(Transcript.fileName)
         NSWorkspace.shared.activateFileViewerSelecting([file])
+    }
+
+    /// «Копировать расшифровку в буфер обмена» (ADR-006 решение 20): transcript.md той же записи,
+    /// что у «Показать расшифровку в Finder», кладётся в буфер файлом, как ⌘C в Finder.
+    func copyTranscript() {
+        guard let dir = transcriptionDirectory ?? lastDirectory else { return }
+        let title = transcriptionTitle ?? store.displayTitle(of: dir)
+        let file: URL
+        do {
+            file = try TranscriptClipboard.file(in: dir)
+        } catch {
+            message = TranscriptClipboard.failureMessage(error as? TranscriptClipboard.ReadError ?? .missing, title: title)
+            return
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects([file as NSURL]) else {
+            message = "Не удалось положить расшифровку в буфер обмена"
+            return
+        }
+        let confirmation = TranscriptClipboard.copiedMessage(title: title)
+        message = confirmation
+        log.notice("Расшифровка в буфере обмена: \(dir.lastPathComponent, privacy: .public)")
+        // меню закрывается по нажатию, поэтому подтверждение ещё и уведомлением; клик открывает transcript.md
+        notifier.post(title: "Расшифровка скопирована", body: confirmation, file: file)
     }
 
     /// Состояние по session.json последней записи (после перезапуска приложения).

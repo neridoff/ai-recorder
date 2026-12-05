@@ -24,6 +24,14 @@ enum Permissions {
         return CGRequestScreenCaptureAccess()
     }
 
+    /// При запуске: без разрешения просим его сразу, а не только по «Начать запись».
+    /// Иначе после `tccutil reset` или новой сборки AI Recorder нет в списке «Запись экрана
+    /// и системного звука» в Системных настройках, пока не нажата запись. macOS показывает
+    /// запрос один раз, дальше вызов молча возвращает false.
+    static func requestScreenCaptureAtLaunch() {
+        if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
+    }
+
     static func openMicrophoneSettings() {
         open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
     }
