@@ -43,11 +43,13 @@ struct MenuView: View {
         transcriptionItems
         unfinishedItems
 
-        if let message = controller.message {
-            Text(message)
-        }
-        if let note = controller.recoveryNote {
-            Text(note)
+        // Сообщения отдельным блоком; длинные переносятся по словам, а не растягивают меню
+        let notes = [controller.message, controller.recoveryNote].compactMap { $0 }
+        if !notes.isEmpty {
+            Divider()
+            ForEach(Array(notes.flatMap(Self.messageLines).enumerated()), id: \.offset) { _, line in
+                Text(line)
+            }
         }
 
         Divider()
@@ -98,15 +100,17 @@ struct MenuView: View {
     }
 
     /// Кнопки верхнего блока: только действия над идущей или готовой обработкой.
+    /// «Копировать…» сразу под «Показать…» (ADR-006 решение 20).
     enum ProcessingAction: String, CaseIterable {
         case cancel = "Отменить расшифровку"
         case reveal = "Показать расшифровку в Finder"
+        case copy = "Копировать расшифровку в буфер обмена"
     }
 
     static func processingActions(_ transcription: RecorderController.Transcription) -> [ProcessingAction] {
         switch transcription {
         case .running, .diarizing: return [.cancel]
-        case .done: return [.reveal]
+        case .done: return [.reveal, .copy]
         case .empty, .failed, .none: return []
         }
     }
@@ -118,6 +122,7 @@ struct MenuView: View {
                 switch action {
                 case .cancel: controller.cancelTranscription()
                 case .reveal: controller.revealTranscript()
+                case .copy: controller.copyTranscript()
                 }
             }
         }
@@ -171,6 +176,28 @@ struct MenuView: View {
     static func offsetLine(_ meta: SessionMetadata) -> String {
         guard let offset = meta.startOffsetMs else { return "Сдвиг mic − system: ждём первые сэмплы" }
         return String(format: "Сдвиг mic − system: %+.1f мс", offset)
+    }
+
+    /// Ширина строки сообщения в знаках: примерно как у самых длинных пунктов меню.
+    static let messageWidth = 48
+
+    /// Пункт меню в одну строку: длинный текст macOS обрезает «…» и расширяет всё меню.
+    /// Поэтому сообщение режется на строки по словам; слово длиннее строки остаётся целым.
+    static func messageLines(_ text: String) -> [String] {
+        var lines: [String] = []
+        var current = ""
+        for word in text.split(separator: " ") {
+            if current.isEmpty {
+                current = String(word)
+            } else if current.count + 1 + word.count <= messageWidth {
+                current += " " + word
+            } else {
+                lines.append(current)
+                current = String(word)
+            }
+        }
+        if !current.isEmpty { lines.append(current) }
+        return lines
     }
 
     static func format(_ seconds: TimeInterval) -> String {

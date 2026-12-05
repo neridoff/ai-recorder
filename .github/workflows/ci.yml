@@ -22,12 +22,12 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-14   # Apple Silicon, как у пользователей (install.sh требует arm64)
+    runs-on: macos-15   # Apple Silicon, как у пользователей (install.sh требует arm64); macos-14 GitHub убрал (12.2026)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      # Код собирается только Swift 6+: по умолчанию на macos-14 стоит Xcode 15.4 (Swift 5.10)
+      # Код собирается Swift 6+: явно выбирается новейший Xcode 16 на раннере
       - name: Xcode 16 (Swift 6)
         run: |
           ls -d /Applications/Xcode_*.app
